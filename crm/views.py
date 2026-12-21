@@ -11,6 +11,7 @@ from .models import (
 )
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import AuthenticationForm
+from django.db import transaction
 from .forms import DocumentoClienteForm, MensajeClienteForm, ActualizacionForm, NuevoCasoForm, CasoEditarForm
 from formularios.models import Formulario, RespuestaFormulario
 from django.core.paginator import Paginator
@@ -1202,7 +1203,7 @@ def form_settings(request, pk):
         return redirect('client_portal')
     
     from formularios.models import Formulario, Seccion, Pregunta, FormularioSeccion
-    from formularios.forms import SeccionForm, PreguntaForm, FormularioSeccionForm
+    from formularios.forms import SeccionForm, PreguntaForm, FormularioSeccionForm, FormularioSeccionVisibilidadForm
     
     agencia = profile.agencia
     formulario = get_object_or_404(Formulario, pk=pk, agencia=agencia)
@@ -1210,14 +1211,33 @@ def form_settings(request, pk):
     if request.method == 'POST':
         action = request.POST.get('action')
         
-        if action == 'add_seccion':
-            form = SeccionForm(request.POST)
-            if form.is_valid():
-                seccion = form.save(commit=False)
-                seccion.agencia = agencia
-                seccion.save()
-                FormularioSeccion.objects.create(formulario=formulario, seccion=seccion, orden=0)
-                messages.success(request, f'✅ Sección "{seccion.nombre}" creada y asignada.')
+        if action in ('add_seccion', 'edit_seccion'):
+            if action == 'add_seccion':
+                ultimo = formulario.formularioseccion_set.order_by('-orden').values_list('orden', flat=True).first()
+                fs = FormularioSeccion(formulario=formulario, orden=0 if ultimo is None else ultimo + 1)
+            else:
+                fs = get_object_or_404(
+                    formulario.formularioseccion_set.select_related('seccion'),
+                    seccion_id=request.POST.get('seccion_id'), seccion__agencia=agencia,
+                )
+
+            form = SeccionForm(request.POST, instance=fs.seccion if fs.pk else None)
+            condicion = FormularioSeccionVisibilidadForm(request.POST, instance=fs)
+            if form.is_valid() and condicion.is_valid():
+                with transaction.atomic():
+                    seccion = form.save(commit=False)
+                    seccion.agencia = agencia
+                    seccion.save()
+                    condicion.instance.seccion = seccion
+                    condicion.save()
+                messages.success(request, f'✅ Sección "{seccion.nombre}" guardada.')
+            else:
+                for formulario_modal in (form, condicion):
+                    for campo in formulario_modal:
+                        for error in campo.errors:
+                            messages.error(request, f'{campo.label}. {error}')
+                    for error in formulario_modal.non_field_errors():
+                        messages.error(request, error)
         
         elif action == 'assign_seccion':
             form = FormularioSeccionForm(request.POST, agencia=agencia)
@@ -1227,31 +1247,33 @@ def form_settings(request, pk):
                 fs.save()
                 messages.success(request, '✅ Sección existente asignada.')
         
-        elif action == 'edit_seccion':
-            sid = request.POST.get('seccion_id')
-            seccion = get_object_or_404(Seccion, id=sid, agencia=agencia)
-            form = SeccionForm(request.POST, instance=seccion)
-            if form.is_valid():
-                form.save()
-                messages.success(request, f'✅ Sección actualizada.')
-
         elif action == 'add_pregunta':
             sid = request.POST.get('seccion_id')
-            seccion = get_object_or_404(Seccion, id=sid, agencia=agencia)
-            form = PreguntaForm(request.POST)
+            seccion = get_object_or_404(Seccion, id=sid, agencia=agencia, formularioseccion__formulario=formulario)
+            form = PreguntaForm(request.POST, formulario=formulario, seccion=seccion)
             if form.is_valid():
                 pregunta = form.save(commit=False)
                 pregunta.seccion = seccion
                 pregunta.save()
                 messages.success(request, '✅ Pregunta agregada a la sección.')
+            else:
+                for field, errors in form.errors.items():
+                    for error in errors:
+                        messages.error(request, f'{form[field].label}. {error}')
         
         elif action == 'edit_pregunta':
             pid = request.POST.get('pregunta_id')
-            pregunta = get_object_or_404(Pregunta, id=pid, seccion__agencia=agencia)
-            form = PreguntaForm(request.POST, instance=pregunta)
+            pregunta = get_object_or_404(
+                Pregunta, id=pid, seccion__agencia=agencia, seccion__formularioseccion__formulario=formulario,
+            )
+            form = PreguntaForm(request.POST, instance=pregunta, formulario=formulario, seccion=pregunta.seccion)
             if form.is_valid():
                 form.save()
                 messages.success(request, '✅ Pregunta actualizada.')
+            else:
+                for field, errors in form.errors.items():
+                    for error in errors:
+                        messages.error(request, f'{form[field].label}. {error}')
 
         elif action == 'delete_pregunta':
             pid = request.POST.get('pregunta_id')
@@ -1268,7 +1290,9 @@ def form_settings(request, pk):
 
         return redirect('form_settings', pk=pk)
 
-    secciones_del_formulario = FormularioSeccion.objects.filter(formulario=formulario).select_related('seccion')
+    secciones_del_formulario = FormularioSeccion.objects.filter(formulario=formulario).select_related(
+        'seccion',
+    ).prefetch_related('seccion__preguntas')
     todas_las_secciones = Seccion.objects.filter(agencia=agencia)
     
     context = {
@@ -1277,6 +1301,8 @@ def form_settings(request, pk):
         'todas_las_secciones': todas_las_secciones,
         'seccion_form': SeccionForm(),
         'assign_seccion_form': FormularioSeccionForm(agencia=agencia),
-        'pregunta_form': PreguntaForm(),
+        'pregunta_form': PreguntaForm(formulario=formulario),
+        'preguntas_sueltas_origen': PreguntaForm.preguntas_origen(formulario).filter(seccion__isnull=True),
+        'tipos_sin_respuesta_simple': PreguntaForm.tipos_sin_respuesta_simple,
     }
     return render(request, 'crm/form_settings.html', context)

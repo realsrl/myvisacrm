@@ -1,6 +1,7 @@
 {% load formulario_extras %}
 
-<div class="col-md-{% if pregunta.tipo_dato == 'TEXTAREA' or pregunta.tipo_dato == 'DIRECCION_US' or pregunta.tipo_dato == 'ARCHIVO' %}12{% else %}6{% endif %}">
+<fieldset class="col-md-{% if pregunta.tipo_dato == 'TEXTAREA' or pregunta.tipo_dato == 'DIRECCION_US' or pregunta.tipo_dato == 'ARCHIVO' %}12{% else %}6{% endif %}"
+          data-question-id="{{ pregunta.id }}"{% include 'formularios/partial_visibility_attrs.html' with regla=pregunta only %}>
     <label class="form-label fw-bold small text-secondary text-uppercase">{{ pregunta.texto_pregunta }}{% if pregunta.es_requerida %}<span class="text-danger">*</span>{% endif %}</label>
     
     {% with field_id="q_"|add_str:pregunta.id|add_str:"_"|add_str:index %}
@@ -96,4 +97,4 @@
     {% endif %}
     
     {% endwith %}
-</div>
+</fieldset>

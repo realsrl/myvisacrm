@@ -58,16 +58,15 @@ def formulario_detalle(request, respuesta_id):
         return redirect('formulario_detalle', respuesta_id=respuesta_id)
 
     # Obtener secciones a través del modelo intermedio (para el orden personalizado)
-    fs_list = formulario.formularioseccion_set.all().order_by('orden').select_related('seccion')
-    secciones = [fs.seccion for fs in fs_list]
+    secciones_del_formulario = formulario.formularioseccion_set.select_related('seccion').prefetch_related('seccion__preguntas')
     
     # Preguntas sueltas (sin sección) vinculadas a este formulario específico
-    preguntas_sueltas = formulario.preguntas_sueltas.filter(seccion__isnull=True).order_by('orden')
+    preguntas_sueltas = formulario.preguntas_sueltas.filter(seccion__isnull=True)
     
     context = {
         'respuesta': respuesta_obj,
         'formulario': formulario,
-        'secciones': secciones,
+        'secciones_del_formulario': secciones_del_formulario,
         'preguntas_sueltas': preguntas_sueltas,
         'readonly': respuesta_obj.solo_lectura and not request.user.is_staff,
         'es_publico': False,
@@ -161,14 +160,13 @@ def formulario_publico(request, token):
         return redirect('formulario_publico', token=token_str)
 
     # Obtener secciones
-    fs_list = formulario.formularioseccion_set.all().order_by('orden').select_related('seccion')
-    secciones = [fs.seccion for fs in fs_list]
-    preguntas_sueltas = formulario.preguntas_sueltas.filter(seccion__isnull=True).order_by('orden')
+    secciones_del_formulario = formulario.formularioseccion_set.select_related('seccion').prefetch_related('seccion__preguntas')
+    preguntas_sueltas = formulario.preguntas_sueltas.filter(seccion__isnull=True)
 
     context = {
         'respuesta': respuesta_obj,
         'formulario': formulario,
-        'secciones': secciones,
+        'secciones_del_formulario': secciones_del_formulario,
         'preguntas_sueltas': preguntas_sueltas,
         'readonly': not es_editable,
         'es_publico': True,

@@ -35,9 +35,19 @@ class FormularioSeccion(models.Model):
     formulario = models.ForeignKey(Formulario, on_delete=models.CASCADE)
     seccion = models.ForeignKey(Seccion, on_delete=models.CASCADE)
     orden = models.PositiveIntegerField(default=0)
+    depends_on = models.ForeignKey(
+        'Pregunta',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='secciones_condicionadas',
+        verbose_name='Pregunta anterior',
+    )
+    visibility_text = models.CharField('La respuesta contiene', max_length=255, blank=True)
+    hide_on_match = models.BooleanField('Ocultar cuando coincida', default=False)
 
     class Meta:
-        ordering = ['orden']
+        ordering = ['orden', 'pk']
         unique_together = ('formulario', 'seccion')
         verbose_name_plural = "Secciones"
 
@@ -63,6 +73,16 @@ class Pregunta(models.Model):
     orden = models.PositiveIntegerField(default=0)
     es_requerida = models.BooleanField(default=True)
     opciones = models.TextField(blank=True, help_text="Para selección múltiple, separar por comas")
+    depends_on = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="depended_questions",
+        verbose_name="Pregunta anterior",
+    )
+    visibility_text = models.CharField("La respuesta contiene", max_length=255, blank=True)
+    hide_on_match = models.BooleanField("Ocultar cuando coincida", default=False)
 
     def save(self, *args, **kwargs):
         # Ya no heredamos del formulario directamente porque la sección es M2M
@@ -72,7 +92,7 @@ class Pregunta(models.Model):
         return f"{self.seccion.nombre if self.seccion else 'Pregunta Suelta'} - {self.texto_pregunta}"
 
     class Meta:
-        ordering = ['orden']
+        ordering = ['orden', 'pk']
         verbose_name = "Pregunta"
         verbose_name_plural = "Preguntas"
 

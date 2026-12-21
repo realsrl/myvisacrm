@@ -44,8 +44,9 @@
                 {% endif %}
 
                 <!-- SECCIONES -->
-                {% for seccion in secciones %}
-                <div class="section-container mb-5" id="section-{{ seccion.id }}" data-repetible="{{ seccion.repetible|yesno:'true,false' }}">
+                {% for fs in secciones_del_formulario %}
+                {% with seccion=fs.seccion %}
+                <fieldset class="section-container mb-5" id="section-{{ seccion.id }}" data-form-section data-repetible="{{ seccion.repetible|yesno:'true,false' }}"{% include 'formularios/partial_visibility_attrs.html' with regla=fs only %}>
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h4 class="fw-bold text-primary border-bottom pb-2 flex-grow-1">
                             {{ seccion.nombre }}
@@ -58,28 +59,24 @@
                     </div>
                     <div class="instances-container" id="instances-{{ seccion.id }}">
                         <!-- Renderizar instancias existentes (repetibles o no) -->
-                        {% for i in "01234567"|make_list %}
-                            {% with idx=forloop.counter0 %}
-                                {% with q_id_idx=seccion.preguntas.first.id|add_index:idx %}
-                                {% if not seccion.repetible and idx == 0 or seccion.repetible and idx == 0 or respuesta.datos|has_data_for_index:q_id_idx %}
-                                    <div class="instance card mb-3 border-light-subtle bg-light bg-opacity-10 p-3" data-index="{{ idx }}">
-                                        {% if seccion.repetible and not readonly %}
-                                            <button type="button" class="btn btn-outline-danger btn-sm remove-instance position-absolute top-0 end-0 m-2" title="Borrar esta sección">
-                                                <i class="fa-solid fa-trash-can"></i>
-                                            </button>
-                                        {% endif %}
-                                        <div class="row g-3">
-                                            {% for pregunta in seccion.preguntas.all %}
-                                                {% include 'formularios/partial_pregunta.html' with index=idx %}
-                                            {% endfor %}
-                                        </div>
-                                    </div>
+                        {% section_instance_indices seccion respuesta.datos as indices %}
+                        {% for idx in indices %}
+                            <div class="instance card mb-3 border-light-subtle bg-light bg-opacity-10 p-3" data-index="{{ idx }}">
+                                {% if seccion.repetible and not readonly %}
+                                    <button type="button" class="btn btn-outline-danger btn-sm remove-instance position-absolute top-0 end-0 m-2" title="Borrar esta sección">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
                                 {% endif %}
-                                {% endwith %}
-                            {% endwith %}
+                                <div class="row g-3">
+                                    {% for pregunta in seccion.preguntas.all %}
+                                        {% include 'formularios/partial_pregunta.html' with index=idx %}
+                                    {% endfor %}
+                                </div>
+                            </div>
                         {% endfor %}
                     </div>
-                </div>
+                </fieldset>
+                {% endwith %}
                 {% endfor %}
 
                 <div class="mt-5 pt-4 border-top d-flex justify-content-between">
@@ -96,7 +93,8 @@
 </div>
 
 <!-- TEMPLATE PARA NUEVAS INSTANCIAS (JS) -->
-{% for seccion in secciones %}
+{% for fs in secciones_del_formulario %}
+{% with seccion=fs.seccion %}
     {% if seccion.repetible %}
     <template id="template-section-{{ seccion.id }}">
         <div class="instance card mb-3 border-light-subtle bg-light bg-opacity-25 p-3 shadow-sm border-start border-primary border-3" data-index="__INDEX__">
@@ -111,6 +109,7 @@
         </div>
     </template>
     {% endif %}
+{% endwith %}
 {% endfor %}
 
 <style>
@@ -160,12 +159,14 @@
                 const sectionId = this.dataset.sectionId;
                 const container = document.getElementById('instances-' + sectionId);
                 const template = document.getElementById('template-section-' + sectionId);
-                const nextIndex = container.querySelectorAll('.instance').length;
+                const indices = Array.from(container.querySelectorAll('.instance'), instance => Number(instance.dataset.index));
+                const nextIndex = Math.max(-1, ...indices) + 1;
 
-                let html = template.innerHTML.replace(/__INDEX__/g, nextIndex);
-                const div = document.createElement('div');
-                div.innerHTML = html;
-                const newInstance = div.firstElementChild;
+                const newInstance = template.content.firstElementChild.cloneNode(true);
+                newInstance.dataset.index = nextIndex;
+                for (const field of newInstance.querySelectorAll('[name]')) {
+                    field.name = field.name.replace('__INDEX__', nextIndex);
+                }
 
                 newInstance.style.opacity = '0';
                 newInstance.style.transform = 'translateY(10px)';
@@ -309,4 +310,5 @@
         });
     });
 </script>
+<script src="{% static 'formularios/conditional_questions.js' %}" defer></script>
 {% endblock %}

@@ -47,6 +47,7 @@
                                     <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#sec_{{ fs.seccion.id }}">
                                         <span class="badge bg-dark me-2">{{ fs.orden }}</span> {{ fs.seccion.nombre }}
                                         {% if fs.seccion.repetible %}<span class="badge bg-info ms-2 rounded-pill" style="font-size: 0.6rem;">Repetible</span>{% endif %}
+                                        {% if fs.depends_on_id %}<span class="small text-muted ms-2">Visible con condición</span>{% endif %}
                                     </button>
                                 </h2>
                                 <div id="sec_{{ fs.seccion.id }}" class="accordion-collapse collapse" data-bs-parent="#accordionSecciones">
@@ -57,7 +58,7 @@
                                                 <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 me-2" data-bs-toggle="modal" data-bs-target="#modalEditSeccion_{{ fs.seccion.id }}">
                                                     <i class="fa-solid fa-pen me-1"></i> Editar Sección
                                                 </button>
-                                                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 me-2" data-bs-toggle="modal" data-bs-target="#modalPregunta" onclick="document.getElementById('seccion_id_input').value='{{ fs.seccion.id }}'">
+                                                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 me-2" data-bs-toggle="modal" data-bs-target="#modalPregunta" data-section-id="{{ fs.seccion.id }}" data-section-position="{{ forloop.counter0 }}">
                                                     <i class="fa-solid fa-plus me-1"></i> Agregar Pregunta
                                                 </button>
                                                 <form method="post" class="d-inline" onsubmit="return confirm('¿Estás seguro de remover esta sección de este formulario? (La sección y sus preguntas seguirán existiendo en el sistema)');">
@@ -85,7 +86,10 @@
                                                     {% for p in fs.seccion.preguntas.all %}
                                                     <tr>
                                                         <td class="ps-3 fw-bold">{{ p.orden }}</td>
-                                                        <td>{{ p.texto_pregunta }}</td>
+                                                        <td>
+                                                            {{ p.texto_pregunta }}
+                                                            {% if p.depends_on_id %}<div class="text-muted">Visible con condición</div>{% endif %}
+                                                        </td>
                                                         <td><span class="badge bg-light text-dark border">{{ p.get_tipo_dato_display }}</span></td>
                                                         <td>{% if p.es_requerida %}<i class="fa-solid fa-check text-success"></i>{% else %}<i class="fa-solid fa-xmark text-muted"></i>{% endif %}</td>
                                                         <td class="text-end pe-3">
@@ -122,7 +126,7 @@
                                             <h5 class="fw-bold">Editar Sección</h5>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                         </div>
-                                        <form method="post">
+                                        <form method="post" data-visibility-condition data-section-position="{{ forloop.counter0 }}">
                                             {% csrf_token %}
                                             <input type="hidden" name="action" value="edit_seccion">
                                             <input type="hidden" name="seccion_id" value="{{ fs.seccion.id }}">
@@ -143,6 +147,9 @@
                                                     <input class="form-check-input" type="checkbox" name="activo" id="act_{{ fs.seccion.id }}" {% if fs.seccion.activo %}checked{% endif %}>
                                                     <label class="form-check-label" for="act_{{ fs.seccion.id }}">Activo</label>
                                                 </div>
+                                                <div class="row mt-3">
+                                                    {% include 'crm/partial_visibility_condition.html' with regla=fs condition_kind='section' only %}
+                                                </div>
                                             </div>
                                             <div class="modal-footer border-0 pb-4 px-4">
                                                 <button type="submit" class="btn btn-primary fw-bold w-100 rounded-pill">Guardar Cambios</button>
@@ -161,7 +168,7 @@
                                             <h5 class="fw-bold">Editar Pregunta</h5>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                         </div>
-                                        <form method="post">
+                                        <form method="post" data-visibility-condition data-section-position="{{ forloop.parentloop.counter0 }}">
                                             {% csrf_token %}
                                             <input type="hidden" name="action" value="edit_pregunta">
                                             <input type="hidden" name="pregunta_id" value="{{ p.id }}">
@@ -198,6 +205,7 @@
                                                         <label class="form-label">Opciones (separar por comas)</label>
                                                         <input type="text" name="opciones" class="form-control" value="{{ p.opciones }}">
                                                     </div>
+                                                    {% include 'crm/partial_visibility_condition.html' with regla=p condition_kind='question' only %}
                                                 </div>
                                             </div>
                                             <div class="modal-footer border-0 pb-4 px-4">
@@ -233,11 +241,14 @@
                 <h5 class="fw-bold">Crear y Asignar Nueva Sección</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="post">
+            <form method="post" data-visibility-condition data-section-position="{{ secciones_del_formulario|length }}">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="add_seccion">
                 <div class="modal-body px-4">
                     {{ seccion_form.as_p }}
+                    <div class="row">
+                        {% include 'crm/partial_visibility_condition.html' with condition_kind='section' only %}
+                    </div>
                 </div>
                 <div class="modal-footer border-0 pb-4 px-4">
                     <button type="submit" class="btn btn-primary fw-bold w-100 rounded-pill">Crear Sección</button>
@@ -278,10 +289,10 @@
                 <h5 class="fw-bold">Agregar Pregunta a la Sección</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="post">
+            <form method="post" data-visibility-condition>
                 {% csrf_token %}
                 <input type="hidden" name="action" value="add_pregunta">
-                <input type="hidden" name="seccion_id" id="seccion_id_input">
+                <input type="hidden" name="seccion_id">
                 <div class="modal-body px-4">
                     <div class="row">
                         <div class="col-md-12 mb-3">{{ pregunta_form.texto_pregunta.label_tag }}{{ pregunta_form.texto_pregunta }}</div>
@@ -290,6 +301,7 @@
                         <div class="col-md-4 mb-3">{{ pregunta_form.orden.label_tag }}{{ pregunta_form.orden }}</div>
                         <div class="col-md-4 mb-3 pt-4"><div class="form-check">{{ pregunta_form.es_requerida }} {{ pregunta_form.es_requerida.label_tag }}</div></div>
                         <div class="col-md-12 mb-3">{{ pregunta_form.opciones.label_tag }}{{ pregunta_form.opciones }}</div>
+                        {% include 'crm/partial_visibility_condition.html' with condition_kind='question' only %}
                     </div>
                 </div>
                 <div class="modal-footer border-0 pb-4 px-4">
@@ -300,4 +312,79 @@
     </div>
 </div>
 
+<template id="visibility-source-options">
+    {% for origen in preguntas_sueltas_origen %}
+        <option value="{{ origen.pk }}" data-section-position="-1">Información General · {{ origen.texto_pregunta }}</option>
+    {% endfor %}
+    {% for fs in secciones_del_formulario %}
+        {% for origen in fs.seccion.preguntas.all %}
+            {% if origen.tipo_dato not in tipos_sin_respuesta_simple %}
+                <option value="{{ origen.pk }}" data-section-position="{{ forloop.parentloop.counter0 }}" data-order="{{ origen.orden }}">{{ fs.seccion.nombre }} · {{ origen.texto_pregunta }}</option>
+            {% endif %}
+        {% endfor %}
+    {% endfor %}
+</template>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const sourceOptions = document.getElementById('visibility-source-options').content.querySelectorAll('option');
+    document.querySelectorAll('[data-visibility-condition]').forEach(form => {
+        const source = form.elements.depends_on;
+        const text = form.elements.visibility_text;
+        const hideOnMatch = form.elements.hide_on_match;
+        const orderInput = form.elements.orden;
+        const questionId = Number(form.elements.pregunta_id?.value);
+        const originalSource = source.dataset.savedSource;
+        const originalOrder = orderInput?.value;
+
+        function syncConditionText() {
+            text.disabled = !source.value;
+            text.required = Boolean(source.value);
+            hideOnMatch.disabled = !source.value;
+            source.setCustomValidity(source.selectedOptions[0]?.dataset.invalid ? 'Elige una pregunta anterior.' : '');
+        }
+
+        function refreshSources(selected = source.value) {
+            const position = Number(form.dataset.sectionPosition);
+            const order = Number(orderInput?.value);
+            source.options.length = 1;
+            for (const option of sourceOptions) {
+                const sourcePosition = Number(option.dataset.sectionPosition);
+                const sourceOrder = Number(option.dataset.order);
+                const earlierQuestion = sourceOrder < order || (
+                    sourceOrder === order && (!questionId || Number(option.value) < questionId)
+                );
+                if (sourcePosition < position || (orderInput && sourcePosition === position && earlierQuestion && Number(option.value) !== questionId)) {
+                    source.append(option.cloneNode(true));
+                }
+            }
+            if (selected && !Array.from(source.options).some(option => option.value === selected)) {
+                const option = new Option('Pregunta vinculada actualmente', selected);
+                if (!orderInput || selected !== originalSource || orderInput.value !== originalOrder) option.dataset.invalid = 'true';
+                source.add(option);
+            }
+            source.value = selected;
+            syncConditionText();
+        }
+
+        form.closest('.modal').addEventListener('show.bs.modal', event => {
+            if (form.elements.action.value === 'add_pregunta') {
+                const { sectionId, sectionPosition } = event.relatedTarget.dataset;
+                if (form.elements.seccion_id.value !== sectionId) {
+                    form.reset();
+                    form.elements.seccion_id.value = sectionId;
+                    form.dataset.sectionPosition = sectionPosition;
+                }
+            }
+            refreshSources(source.dataset.initialized ? source.value : originalSource);
+            source.dataset.initialized = 'true';
+        });
+
+        orderInput?.addEventListener('input', () => refreshSources());
+        source.addEventListener('change', syncConditionText);
+        text.addEventListener('change', () => { text.value = text.value.trim().toUpperCase(); });
+    });
+</script>
 {% endblock %}

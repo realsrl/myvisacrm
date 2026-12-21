@@ -1,0 +1,1 @@
+{% if regla.depends_on_id %} data-depends-on="{{ regla.depends_on_id }}" data-visibility-text="{{ regla.visibility_text|default:'SI' }}"{% if regla.hide_on_match %} data-hide-on-match{% endif %}{% endif %}

@@ -2,6 +2,19 @@ from django import template
 
 register = template.Library()
 
+@register.simple_tag
+def section_instance_indices(seccion, datos):
+    if not seccion.repetible:
+        return [0]
+
+    preguntas = {str(pregunta.pk) for pregunta in seccion.preguntas.all()}
+    indices = {0}
+    for nombre in datos or {}:
+        partes = nombre.split('_', 3)
+        if len(partes) >= 3 and partes[0] == 'q' and partes[1] in preguntas and partes[2].isascii() and partes[2].isdecimal():
+            indices.add(int(partes[2]))
+    return sorted(indices)
+
 @register.filter
 def get_item_dynamic(dictionary, key, index=0):
     if not isinstance(dictionary, dict):
