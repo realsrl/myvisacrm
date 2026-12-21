@@ -58,10 +58,12 @@ def formulario_detalle(request, respuesta_id):
         return redirect('formulario_detalle', respuesta_id=respuesta_id)
 
     # Obtener secciones a través del modelo intermedio (para el orden personalizado)
-    secciones_del_formulario = formulario.formularioseccion_set.select_related('seccion').prefetch_related('seccion__preguntas')
+    secciones_del_formulario = formulario.formularioseccion_set.select_related('seccion').prefetch_related(
+        'condiciones_visibilidad', 'seccion__preguntas__condiciones_visibilidad',
+    )
     
     # Preguntas sueltas (sin sección) vinculadas a este formulario específico
-    preguntas_sueltas = formulario.preguntas_sueltas.filter(seccion__isnull=True)
+    preguntas_sueltas = formulario.preguntas_sueltas.filter(seccion__isnull=True).prefetch_related('condiciones_visibilidad')
     
     context = {
         'respuesta': respuesta_obj,
@@ -160,8 +162,10 @@ def formulario_publico(request, token):
         return redirect('formulario_publico', token=token_str)
 
     # Obtener secciones
-    secciones_del_formulario = formulario.formularioseccion_set.select_related('seccion').prefetch_related('seccion__preguntas')
-    preguntas_sueltas = formulario.preguntas_sueltas.filter(seccion__isnull=True)
+    secciones_del_formulario = formulario.formularioseccion_set.select_related('seccion').prefetch_related(
+        'condiciones_visibilidad', 'seccion__preguntas__condiciones_visibilidad',
+    )
+    preguntas_sueltas = formulario.preguntas_sueltas.filter(seccion__isnull=True).prefetch_related('condiciones_visibilidad')
 
     context = {
         'respuesta': respuesta_obj,

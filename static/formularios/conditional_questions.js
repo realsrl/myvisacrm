@@ -25,23 +25,32 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         function matchesCondition(fieldset) {
-            const sourceId = fieldset.dataset.dependsOn;
-            if (!sourceId) return true;
-            if (!questionsById.has(sourceId)) return false;
+            if (!fieldset.dataset.visibilityConditions) return true;
 
-            const sameInstance = fieldset.closest('.instance')?.querySelector(`[data-question-id="${sourceId}"]`);
-            const sources = sameInstance ? [sameInstance] : questionsById.get(sourceId);
-            const expected = fieldset.dataset.visibilityText.trim().toUpperCase();
-            const activeSources = sources.filter(isVisible);
+            const instance = fieldset.closest('.instance');
+            const results = JSON.parse(fieldset.dataset.visibilityConditions).map(condition => {
+                const local = instance?.querySelector(`[data-question-id="${condition.source}"]`);
+                const sources = local ? [local] : questionsById.get(condition.source) || [];
+                const activeSources = sources.filter(isVisible);
+                if (!activeSources.length) return null;
 
-            if (!activeSources.length) return false;
-            const matches = activeSources.some(source =>
-                source.querySelector('input, select, textarea')?.value.toUpperCase().includes(expected)
-            );
+                const expected = condition.text.trim().toUpperCase();
+                return activeSources.some(source => {
+                    const answer = source.querySelector('input, select, textarea')?.value;
+                    if (answer === undefined) return false;
+                    const value = answer.trim().toUpperCase();
+                    return condition.operator === 'equals' ? value === expected : value.includes(expected);
+                });
+            });
+
+            if (results.every(result => result === null)) return false;
+            const matches = fieldset.hasAttribute('data-match-all')
+                ? results.every(result => result === true)
+                : results.some(result => result === true);
             return fieldset.hasAttribute('data-hide-on-match') ? !matches : matches;
         }
 
-        for (const fieldset of form.querySelectorAll('[data-depends-on]')) {
+        for (const fieldset of form.querySelectorAll('[data-visibility-conditions]')) {
             const visible = isVisible(fieldset);
             fieldset.hidden = !visible;
             fieldset.disabled = !visible;

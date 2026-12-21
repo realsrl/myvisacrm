@@ -35,16 +35,8 @@ class FormularioSeccion(models.Model):
     formulario = models.ForeignKey(Formulario, on_delete=models.CASCADE)
     seccion = models.ForeignKey(Seccion, on_delete=models.CASCADE)
     orden = models.PositiveIntegerField(default=0)
-    depends_on = models.ForeignKey(
-        'Pregunta',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='secciones_condicionadas',
-        verbose_name='Pregunta anterior',
-    )
-    visibility_text = models.CharField('La respuesta contiene', max_length=255, blank=True)
     hide_on_match = models.BooleanField('Ocultar cuando coincida', default=False)
+    match_all = models.BooleanField('Deben coincidir todas las condiciones', default=False)
 
     class Meta:
         ordering = ['orden', 'pk']
@@ -73,16 +65,8 @@ class Pregunta(models.Model):
     orden = models.PositiveIntegerField(default=0)
     es_requerida = models.BooleanField(default=True)
     opciones = models.TextField(blank=True, help_text="Para selección múltiple, separar por comas")
-    depends_on = models.ForeignKey(
-        "self",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="depended_questions",
-        verbose_name="Pregunta anterior",
-    )
-    visibility_text = models.CharField("La respuesta contiene", max_length=255, blank=True)
     hide_on_match = models.BooleanField("Ocultar cuando coincida", default=False)
+    match_all = models.BooleanField('Deben coincidir todas las condiciones', default=False)
 
     def save(self, *args, **kwargs):
         # Ya no heredamos del formulario directamente porque la sección es M2M
@@ -95,6 +79,32 @@ class Pregunta(models.Model):
         ordering = ['orden', 'pk']
         verbose_name = "Pregunta"
         verbose_name_plural = "Preguntas"
+
+class CondicionVisibilidad(models.Model):
+    class Operador(models.TextChoices):
+        CONTIENE = 'contains', 'Contiene'
+        ES_IGUAL = 'equals', 'Es igual a'
+
+    origen = models.ForeignKey(Pregunta, on_delete=models.CASCADE, related_name='condiciones_que_la_usan')
+    pregunta = models.ForeignKey(
+        Pregunta, on_delete=models.CASCADE, null=True, blank=True, related_name='condiciones_visibilidad',
+    )
+    seccion = models.ForeignKey(
+        FormularioSeccion, on_delete=models.CASCADE, null=True, blank=True, related_name='condiciones_visibilidad',
+    )
+    operador = models.CharField(max_length=8, choices=Operador.choices, default=Operador.CONTIENE)
+    texto = models.CharField(max_length=255)
+
+    class Meta:
+        ordering = ['pk']
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(pregunta__isnull=False, seccion__isnull=True)
+                           | models.Q(pregunta__isnull=True, seccion__isnull=False)),
+                name='condicion_visibilidad_un_destino',
+            ),
+        ]
+
 
 class RespuestaFormulario(models.Model):
     ESTADO_CHOICES = [

@@ -1,17 +1,27 @@
-<div class="col-md-7 mb-3">
-    <label class="form-label" for="depends_on_{{ condition_kind }}_{{ regla.pk|default:'new' }}">Pregunta anterior</label>
-    <select class="form-select" name="depends_on" id="depends_on_{{ condition_kind }}_{{ regla.pk|default:'new' }}" data-saved-source="{{ regla.depends_on_id|default_if_none:'' }}">
-        <option value="">Mostrar siempre</option>
-    </select>
-</div>
-<div class="col-md-5 mb-3">
-    <label class="form-label" for="visibility_text_{{ condition_kind }}_{{ regla.pk|default:'new' }}">La respuesta contiene</label>
-    <input type="text" class="form-control" name="visibility_text" id="visibility_text_{{ condition_kind }}_{{ regla.pk|default:'new' }}"
-           value="{{ regla.visibility_text }}" maxlength="255" placeholder="Ej. XYZ" disabled>
-</div>
-<div class="col-12 mb-3">
-    <div class="form-check">
-        <input type="checkbox" class="form-check-input" name="hide_on_match" id="hide_on_match_{{ condition_kind }}_{{ regla.pk|default:'new' }}"{% if regla.hide_on_match %} checked{% endif %} disabled>
-        <label class="form-check-label" for="hide_on_match_{{ condition_kind }}_{{ regla.pk|default:'new' }}">Ocultar cuando coincida</label>
+{% load formulario_extras %}
+<fieldset class="col-12 mt-2" data-visibility-editor data-saved-conditions="{{ regla.condiciones_visibilidad.all|visibility_conditions_json }}">
+    <legend class="fs-6 fw-semibold">Visibilidad</legend>
+    <p class="small text-muted mb-2" data-visibility-empty>Se muestra siempre mientras no tenga condiciones.</p>
+    <div data-visibility-settings hidden>
+        <div class="row g-2 mb-2">
+            <label class="col-sm-5 form-label mb-0">
+                Al coincidir
+                <select class="form-select" name="hide_on_match">
+                    <option value="false">Mostrar</option>
+                    <option value="true"{% if regla.hide_on_match and regla.condiciones_visibilidad.all %} selected{% endif %}>Ocultar</option>
+                </select>
+            </label>
+            <label class="col-sm-7 form-label mb-0">
+                Condiciones que deben coincidir
+                <select class="form-select" name="match_all">
+                    <option value="false">Cualquiera (O)</option>
+                    <option value="true"{% if regla.match_all and regla.condiciones_visibilidad.all %} selected{% endif %}>Todas (Y)</option>
+                </select>
+            </label>
+        </div>
+        <p class="small text-muted mb-2">Puedes repetir la misma pregunta en varias filas para comparar valores distintos.</p>
     </div>
-</div>
+    <div data-visibility-rows></div>
+    <button type="button" class="btn btn-sm btn-outline-primary" data-add-visibility>+ Agregar condición</button>
+    <p class="small text-muted mt-2 mb-0" data-no-visibility-sources hidden>No hay preguntas anteriores disponibles para elegir.</p>
+</fieldset>

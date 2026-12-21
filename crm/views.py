@@ -1230,6 +1230,7 @@ def form_settings(request, pk):
                     seccion.save()
                     condicion.instance.seccion = seccion
                     condicion.save()
+                    condicion.guardar_condiciones()
                 messages.success(request, f'✅ Sección "{seccion.nombre}" guardada.')
             else:
                 for formulario_modal in (form, condicion):
@@ -1247,33 +1248,29 @@ def form_settings(request, pk):
                 fs.save()
                 messages.success(request, '✅ Sección existente asignada.')
         
-        elif action == 'add_pregunta':
-            sid = request.POST.get('seccion_id')
-            seccion = get_object_or_404(Seccion, id=sid, agencia=agencia, formularioseccion__formulario=formulario)
-            form = PreguntaForm(request.POST, formulario=formulario, seccion=seccion)
-            if form.is_valid():
-                pregunta = form.save(commit=False)
-                pregunta.seccion = seccion
-                pregunta.save()
-                messages.success(request, '✅ Pregunta agregada a la sección.')
+        elif action in ('add_pregunta', 'edit_pregunta'):
+            if action == 'add_pregunta':
+                seccion = get_object_or_404(
+                    Seccion, id=request.POST.get('seccion_id'), agencia=agencia, formularioseccion__formulario=formulario,
+                )
+                pregunta = Pregunta(seccion=seccion)
             else:
-                for field, errors in form.errors.items():
-                    for error in errors:
-                        messages.error(request, f'{form[field].label}. {error}')
-        
-        elif action == 'edit_pregunta':
-            pid = request.POST.get('pregunta_id')
-            pregunta = get_object_or_404(
-                Pregunta, id=pid, seccion__agencia=agencia, seccion__formularioseccion__formulario=formulario,
-            )
+                pregunta = get_object_or_404(
+                    Pregunta.objects.select_related('seccion'), id=request.POST.get('pregunta_id'),
+                    seccion__agencia=agencia, seccion__formularioseccion__formulario=formulario,
+                )
             form = PreguntaForm(request.POST, instance=pregunta, formulario=formulario, seccion=pregunta.seccion)
             if form.is_valid():
-                form.save()
-                messages.success(request, '✅ Pregunta actualizada.')
+                with transaction.atomic():
+                    form.save()
+                    form.guardar_condiciones()
+                messages.success(request, '✅ Pregunta guardada.')
             else:
-                for field, errors in form.errors.items():
-                    for error in errors:
-                        messages.error(request, f'{form[field].label}. {error}')
+                for campo in form:
+                    for error in campo.errors:
+                        messages.error(request, f'{campo.label}. {error}')
+                for error in form.non_field_errors():
+                    messages.error(request, error)
 
         elif action == 'delete_pregunta':
             pid = request.POST.get('pregunta_id')
@@ -1292,7 +1289,7 @@ def form_settings(request, pk):
 
     secciones_del_formulario = FormularioSeccion.objects.filter(formulario=formulario).select_related(
         'seccion',
-    ).prefetch_related('seccion__preguntas')
+    ).prefetch_related('condiciones_visibilidad', 'seccion__preguntas__condiciones_visibilidad')
     todas_las_secciones = Seccion.objects.filter(agencia=agencia)
     
     context = {

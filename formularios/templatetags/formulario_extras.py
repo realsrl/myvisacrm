@@ -1,6 +1,15 @@
+import json
+
 from django import template
 
 register = template.Library()
+
+@register.filter
+def visibility_conditions_json(condiciones):
+    return json.dumps([
+        {'source': str(condicion.origen_id), 'operator': condicion.operador, 'text': condicion.texto}
+        for condicion in condiciones or []
+    ], ensure_ascii=False)
 
 @register.simple_tag
 def section_instance_indices(seccion, datos):

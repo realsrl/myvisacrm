@@ -1,1 +1,1 @@
-{% if regla.depends_on_id %} data-depends-on="{{ regla.depends_on_id }}" data-visibility-text="{{ regla.visibility_text|default:'SI' }}"{% if regla.hide_on_match %} data-hide-on-match{% endif %}{% endif %}
+{% load formulario_extras %}{% with condiciones=regla.condiciones_visibilidad.all %}{% if condiciones %} data-visibility-conditions="{{ condiciones|visibility_conditions_json }}"{% if regla.hide_on_match %} data-hide-on-match{% endif %}{% if regla.match_all %} data-match-all{% endif %}{% endif %}{% endwith %}
