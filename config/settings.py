@@ -249,3 +249,16 @@ JAZZMIN_UI_TWEAKS = {
 }
 print("DEBUG:", os.getenv("DEBUG"))
 print("ALLOWED_HOSTS RAW:", os.getenv("ALLOWED_HOSTS"))
+
+
+
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+
+
