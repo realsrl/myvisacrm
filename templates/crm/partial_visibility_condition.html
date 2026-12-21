@@ -1,6 +1,6 @@
 {% load formulario_extras %}
-<fieldset class="col-12 mt-2" data-visibility-editor data-saved-conditions="{{ regla.condiciones_visibilidad.all|visibility_conditions_json }}">
-    <legend class="fs-6 fw-semibold">Visibilidad</legend>
+<details class="col-12 mt-2" data-visibility-editor data-saved-conditions="{{ regla.condiciones_visibilidad.all|visibility_conditions_json }}"{% if regla.condiciones_visibilidad.all %} open{% endif %}>
+    <summary class="fs-6 fw-semibold mb-2" style="cursor: pointer;">Visibilidad</summary>
     <p class="small text-muted mb-2" data-visibility-empty>Se muestra siempre mientras no tenga condiciones.</p>
     <div data-visibility-settings hidden>
         <div class="row g-2 mb-2">
@@ -24,4 +24,4 @@
     <div data-visibility-rows></div>
     <button type="button" class="btn btn-sm btn-outline-primary" data-add-visibility>+ Agregar condición</button>
     <p class="small text-muted mt-2 mb-0" data-no-visibility-sources hidden>No hay preguntas anteriores disponibles para elegir.</p>
-</fieldset>
+</details>

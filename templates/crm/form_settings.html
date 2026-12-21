@@ -1,5 +1,4 @@
 {% extends 'base.html' %}
-{% load static %}
 {% block title %}Configurar Formulario | {{ formulario.nombre }}{% endblock %}
 
 {% block content %}
@@ -354,5 +353,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'formularios/visibility_editor.js' %}" defer></script>
+<script>{% include 'formularios/visibility_editor.js' %}</script>
 {% endblock %}

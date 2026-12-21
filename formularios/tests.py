@@ -60,7 +60,7 @@ class VisibilidadDeFormulariosTests(TestCase):
         ])
         self.assertTrue(pregunta.hide_on_match)
         self.assertTrue(pregunta.match_all)
-        self.assertContains(self.client.get(self.config_url), 'visibility_editor.js')
+        self.assertContains(self.client.get(self.config_url), "document.getElementById('visibility-condition-row')")
 
         self.client.post(self.config_url, {
             'action': 'edit_pregunta', 'pregunta_id': pregunta.pk, 'texto_pregunta': 'Cambio desde un editor viejo',
@@ -161,4 +161,4 @@ class VisibilidadDeFormulariosTests(TestCase):
             self.assertContains(response, f'data-question-id="{condicionada.pk}" data-visibility-conditions="{reglas_pregunta}"'
                                           ' data-hide-on-match data-match-all')
             self.assertContains(response, f'name="q_{otra.pk}_9"')
-            self.assertContains(response, 'conditional_questions.js')
+            self.assertContains(response, 'function updateVisibility()')
