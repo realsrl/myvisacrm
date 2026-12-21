@@ -5,7 +5,7 @@
     
     {% with field_id="q_"|add_str:pregunta.id|add_str:"_"|add_str:index %}
     
-    {% if pregunta.tipo_dato == 'TEXT' or pregunta.tipo_dato == 'EMAIL' or pregunta.tipo_dato == 'NUMERO' %}
+    {% if pregunta.tipo_dato == 'TEXTO' or pregunta.tipo_dato == 'EMAIL' or pregunta.tipo_dato == 'NUMERO' %}
         <input type="{% if pregunta.tipo_dato == 'EMAIL' %}email{% elif pregunta.tipo_dato == 'NUMERO' %}number{% else %}text{% endif %}" 
                name="{{ field_id }}" 
                class="form-control rounded-3" 
